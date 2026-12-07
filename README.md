@@ -58,7 +58,7 @@ pyproject.toml
 task_name: stack_blocks
 requirements:
   - 按实际筛选要求填写
-target_count: 6
+target_count: 100
 ```
 
 `target_count` 是需要接受的轨迹数量，必须为正整数，不能超过可用轨迹总数。仓库已有的其他任务配置仍可使用，但需要对应的视频目录，并根据实际轨迹数量设置目标。
@@ -127,14 +127,3 @@ python clean_not_accepted.py videos/stack_blocks
 例如，`accepted` 包含 `traj_0002_videos` 时，会保留整个 `traj_0002_videos/` 目录及同级的 `traj_0002.vla`。`progress.json` 原样保留，包括其中的历史记录；数据目录内其余文件和子目录全部删除，包括拒绝和尚未筛选的轨迹。若 `accepted` 为空，则只保留 `progress.json`。
 
 删除前会检查进度格式及所有 accepted 轨迹目录、对应 `.vla` 是否存在；检查失败时不删除任何内容。支持数据目录软链接，删除过程中遇到的软链接只删除链接本身。执行前请停止筛选及其他会修改该数据目录的程序；删除不可恢复，建议先用 `--dry-run` 确认范围。
-
-## 验证
-
-安装测试依赖后运行：
-
-```bash
-uv sync --extra dev
-uv run --extra dev python -m pytest -q
-```
-
-测试使用临时配置和进度目录；本地存在 `stack_blocks` 时额外只读验证真实视频发现和 Range 读取，不修改原始数据。

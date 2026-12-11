@@ -83,19 +83,45 @@
                     <textarea id="requirementView" readonly placeholder="Requirement will appear here"></textarea>
                 </div>
                 
-                <!-- Filter Progress -->
-                <label class="progress-label">筛选进度:</label>
-                <div class="progress-bar-container">
-                    <div class="progress-bar" id="filterProgress"></div>
+                <div class="progress-section">
+                    <!-- Per-trajectory progress -->
+                    <div class="progress-group">
+                        <span class="progress-label">当前轨迹:</span>
+                        <div id="trajectoryProgress" class="progress-bar-container trajectory-progress" role="img"
+                             aria-label="当前轨迹：尚未加载"></div>
+                        <div class="trajectory-progress-meta">
+                            <div class="trajectory-legend" aria-hidden="true">
+                                <span class="legend-unmarked">未标记</span>
+                                <span class="legend-processed">已标记</span>
+                                <span class="legend-current">当前播放</span>
+                            </div>
+                            <span id="trajectoryCount" class="progress-count trajectory-position">
+                                <input id="trajectoryNumber" class="trajectory-number" type="number" min="1" step="1"
+                                       inputmode="numeric" aria-label="跳转到轨迹编号" title="输入轨迹编号，按回车或移开焦点跳转"
+                                       placeholder="—" disabled>
+                                <span>/</span><span id="trajectoryTotal">0</span>
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Filter Progress -->
+                    <div class="progress-group">
+                        <label class="progress-label">筛选进度:</label>
+                        <div class="progress-bar-container">
+                            <div class="progress-bar" id="filterProgress"></div>
+                        </div>
+                        <div class="progress-count" id="filterCount">0/0</div>
+                    </div>
+
+                    <!-- Accept Progress -->
+                    <div class="progress-group">
+                        <label class="progress-label">达标进度:</label>
+                        <div class="progress-bar-container accept">
+                            <div class="progress-bar accept" id="acceptProgress"></div>
+                        </div>
+                        <div class="progress-count" id="acceptCount">0/0</div>
+                    </div>
                 </div>
-                <div class="progress-count" id="filterCount">0/0</div>
-                
-                <!-- Accept Progress -->
-                <label class="progress-label">达标进度:</label>
-                <div class="progress-bar-container accept">
-                    <div class="progress-bar accept" id="acceptProgress"></div>
-                </div>
-                <div class="progress-count" id="acceptCount">0/0</div>
                 
                 <!-- Current result and marking controls -->
                 <div class="marking-controls">

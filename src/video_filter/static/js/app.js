@@ -8,6 +8,9 @@ const acceptCount = document.getElementById('acceptCount');
 const acceptBtn = document.getElementById('acceptBtn');
 const rejectBtn = document.getElementById('rejectBtn');
 const trajectoryMark = document.getElementById('trajectoryMark');
+const trajectoryProgress = document.getElementById('trajectoryProgress');
+const trajectoryNumber = document.getElementById('trajectoryNumber');
+const trajectoryTotal = document.getElementById('trajectoryTotal');
 const playPauseBtn = document.getElementById('playPauseBtn');
 const videoSeek = document.getElementById('videoSeek');
 const videoTime = document.getElementById('videoTime');
@@ -29,6 +32,9 @@ let previousTrajectory = null;
 let nextTrajectory = null;
 let totalTrajectories = 0;
 let targetCount = 0;
+let trajectoryNames = [];
+let processedTrajectories = new Set();
+let trajectorySegments = [];
 let busy = false;
 
 // Grid proportions stay independent of the video elements, so changing a
@@ -353,6 +359,39 @@ window.addEventListener('pointerup', () => player.endScrub());
 window.addEventListener('pointercancel', () => player.endScrub());
 window.addEventListener('blur', () => player.endScrub());
 
+function buildTrajectoryProgress(names, processed) {
+    trajectoryNames = names;
+    processedTrajectories = new Set(processed);
+    const fragment = document.createDocumentFragment();
+    trajectorySegments = names.map(() => {
+        const segment = document.createElement('span');
+        segment.className = 'trajectory-segment';
+        fragment.appendChild(segment);
+        return segment;
+    });
+    trajectoryProgress.style.setProperty('--trajectory-count', String(Math.max(1, names.length)));
+    trajectoryProgress.replaceChildren(fragment);
+    updateTrajectoryProgress();
+}
+
+function updateTrajectoryProgress() {
+    const index = trajectoryNames.indexOf(currentTrajectory);
+    trajectorySegments.forEach((segment, position) => {
+        const name = trajectoryNames[position];
+        const processed = processedTrajectories.has(name);
+        const current = position === index;
+        segment.classList.toggle('is-processed', processed);
+        segment.classList.toggle('is-current', current);
+        segment.title = `第 ${position + 1} 条 · ${name} · ${processed ? '已标记' : '未标记'}${current ? ' · 当前播放' : ''}`;
+    });
+    const position = index >= 0 ? index + 1 : '—';
+    trajectoryNumber.value = index >= 0 ? String(position) : '';
+    trajectoryNumber.max = String(trajectoryNames.length);
+    trajectoryTotal.textContent = String(trajectoryNames.length);
+    trajectoryProgress.setAttribute('aria-label',
+        `当前轨迹：${position}/${trajectoryNames.length}，已标记 ${processedTrajectories.size} 条。白色：未标记；黄色：已标记；蓝色：当前播放。`);
+}
+
 function updateTrajectoryMark() {
     const marked = Boolean(currentTrajectory) && currentTrajectoryProcessed;
     const accepted = marked && currentTrajectoryAccepted;
@@ -376,6 +415,7 @@ function setBusy(value) {
     rejectBtn.disabled = value || !currentTrajectory;
     previousTrajectoryBtn.disabled = value || !previousTrajectory;
     nextTrajectoryBtn.disabled = value || !nextTrajectory;
+    trajectoryNumber.disabled = value || !trajectoryNames.length;
     updateTrajectoryMark();
 }
 
@@ -408,6 +448,7 @@ async function loadTask() {
         player.clear();
         totalTrajectories = data.total_trajectories;
         targetCount = data.target_count;
+        buildTrajectoryProgress(data.trajectories, data.processed_trajectories);
         requirementView.value = data.requirements;
         updateProgress(data.processed_count, data.accepted_count);
         await loadNextTrajectory();
@@ -425,9 +466,14 @@ async function loadNextTrajectory(trajectory = null) {
     currentTrajectory = data.trajectory;
     currentTrajectoryProcessed = Boolean(data.processed);
     currentTrajectoryAccepted = Boolean(data.accepted);
+    if (currentTrajectory) {
+        if (currentTrajectoryProcessed) processedTrajectories.add(currentTrajectory);
+        else processedTrajectories.delete(currentTrajectory);
+    }
     previousTrajectory = data.previous_trajectory;
     nextTrajectory = data.next_trajectory;
     updateTrajectoryMark();
+    updateTrajectoryProgress();
     if (!data.trajectory) {
         player.clear('所有轨迹已筛选完成');
         playbackStatus.textContent = '可点击上一条回看轨迹，或重新加载任务';
@@ -448,6 +494,21 @@ async function navigateTrajectory(trajectory) {
     }
 }
 
+async function jumpToTrajectoryNumber() {
+    if (busy || !trajectoryNames.length) return;
+    const input = trajectoryNumber.value.trim();
+    const number = Number(input);
+    if (!input || !Number.isFinite(number)) {
+        updateTrajectoryProgress();
+        return;
+    }
+    const position = Math.min(trajectoryNames.length, Math.max(1, Math.trunc(number)));
+    const trajectory = trajectoryNames[position - 1];
+    if (trajectory !== currentTrajectory) await navigateTrajectory(trajectory);
+    // Normalize clamped values and restore the actual position if loading fails.
+    updateTrajectoryProgress();
+}
+
 async function markTrajectory(accept) {
     if (busy || !currentTrajectory) return;
     setBusy(true);
@@ -457,7 +518,9 @@ async function markTrajectory(accept) {
         });
         currentTrajectoryProcessed = true;
         currentTrajectoryAccepted = accept;
+        processedTrajectories.add(currentTrajectory);
         updateTrajectoryMark();
+        updateTrajectoryProgress();
         updateProgress(data.processed_count, data.accepted_count);
         await loadNextTrajectory();
     } catch (error) {
@@ -475,6 +538,13 @@ function updateProgress(processed, accepted) {
 }
 
 loadBtn.addEventListener('click', loadTask);
+trajectoryNumber.addEventListener('change', jumpToTrajectoryNumber);
+trajectoryNumber.addEventListener('keydown', event => {
+    if (event.key === 'Enter') {
+        event.preventDefault();
+        jumpToTrajectoryNumber();
+    }
+});
 previousTrajectoryBtn.addEventListener('click', () => navigateTrajectory(previousTrajectory));
 nextTrajectoryBtn.addEventListener('click', () => navigateTrajectory(nextTrajectory));
 acceptBtn.addEventListener('click', () => markTrajectory(true));

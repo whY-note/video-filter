@@ -172,6 +172,24 @@ def test_browse_trajectories_without_changing_progress(client):
     assert client.get('/api/current-trajectory?trajectory=missing').status_code == 404
 
 
+def test_trajectory_overview_preserves_order_and_sparse_marks(client):
+    initial = load(client).json
+    names = ['traj_1_videos', 'traj_2_videos', 'traj_10_videos']
+    assert initial['trajectories'] == names
+    assert initial['processed_trajectories'] == []
+    client.post('/api/mark-accept', json={'trajectory': names[2]})
+    client.post('/api/mark-reject', json={'trajectory': names[0]})
+    resumed = load(client).json
+    assert resumed['trajectories'] == names
+    assert set(resumed['processed_trajectories']) == {names[0], names[2]}
+    assert resumed['processed_count'] == 2
+    assert client.get('/api/current-trajectory').json['trajectory'] == names[1]
+    client.post('/api/mark-reject', json={'trajectory': names[2]})
+    assert set(load(client).json['processed_trajectories']) == {names[0], names[2]}
+    client.post('/api/mark-accept', json={'trajectory': names[1]})
+    assert set(load(client).json['processed_trajectories']) == set(names)
+
+
 def test_browse_processed_trajectories_and_completed_task(client):
     load(client)
     client.post('/api/mark-accept', json={'trajectory': 'traj_1_videos'})

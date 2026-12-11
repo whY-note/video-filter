@@ -373,6 +373,18 @@ input:disabled {
 }
 
 /* Progress Section */
+.progress-section {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+}
+
+.progress-group {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
 .progress-label {
     font-size: 13px;
     color: #333;
@@ -391,6 +403,99 @@ input:disabled {
 
 .progress-bar-container.accept {
     border-color: #FF69B4;
+}
+
+.trajectory-progress {
+    display: grid;
+    grid-template-columns: repeat(var(--trajectory-count, 1), minmax(0, 1fr));
+    flex-shrink: 0;
+    border-color: #f4c542;
+}
+
+.trajectory-segment {
+    min-width: 0;
+    background: #fff;
+}
+
+.trajectory-segment.is-processed {
+    background: #f4c542;
+}
+
+.trajectory-segment.is-current {
+    background: #2196f3;
+}
+
+.trajectory-progress-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+}
+
+.progress-count.trajectory-position {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    height: auto;
+    white-space: nowrap;
+}
+
+.trajectory-number {
+    width: 5ch;
+    min-width: 36px;
+    padding: 2px 4px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+    text-align: right;
+    appearance: textfield;
+}
+
+.trajectory-number::-webkit-inner-spin-button,
+.trajectory-number::-webkit-outer-spin-button {
+    appearance: none;
+    margin: 0;
+}
+
+.trajectory-number:focus-visible {
+    outline: 2px solid #2196f3;
+    outline-offset: 1px;
+}
+
+.trajectory-legend {
+    display: flex;
+    gap: 10px;
+    color: #666;
+    font-size: 11px;
+}
+
+.trajectory-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+}
+
+.trajectory-legend span::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border: 1px solid #ccc;
+    border-radius: 2px;
+    background: #fff;
+}
+
+.trajectory-legend .legend-processed::before {
+    background: #f4c542;
+    border-color: #f4c542;
+}
+
+.trajectory-legend .legend-current::before {
+    background: #2196f3;
+    border-color: #2196f3;
 }
 
 .progress-bar {

@@ -175,6 +175,7 @@ def load_task_api():
         current_task.update(task_name=task_name, trajectories=trajectories,
                             progress=progress, accept_needed=target, requirements=text)
         return jsonify(task_name=task_name, requirements=text,
+                       trajectories=list(trajectories), processed_trajectories=progress['processed'],
                        total_trajectories=len(trajectories), **progress_counts())
 
 

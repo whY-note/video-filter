@@ -1,0 +1,6 @@
+# Requirement of zip_tie
+task_name: zip_tie
+requirements:
+  - 初始位置：未穿的扎带放在中间的盒子里，穿好的扎带放在左边的盒子里
+
+target_count: 10

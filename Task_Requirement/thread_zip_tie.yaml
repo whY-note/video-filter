@@ -1,0 +1,7 @@
+# Requirement of thread_zip_tie
+task_name: thread_zip_tie
+requirements:
+  - 初始位置：未穿的扎带放在中间的盒子里，穿好的扎带放在左边的盒子里
+  - 当穿过扎带时，头部相机要拍到扎带的孔；其他时候可以不用看到
+
+target_count: 100

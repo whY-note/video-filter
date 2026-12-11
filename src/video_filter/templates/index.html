@@ -17,6 +17,18 @@
                     <div id="headCamera" class="camera-view head-camera">
                         <span class="camera-label">头部相机</span>
                         <p>尚未加载视频</p>
+                        <button id="previousTrajectoryBtn" class="trajectory-nav previous-trajectory" type="button"
+                                aria-label="上一条视频轨迹" title="上一条视频轨迹" disabled>
+                            <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false">
+                                <path d="m15 5-7 7 7 7"></path>
+                            </svg>
+                        </button>
+                        <button id="nextTrajectoryBtn" class="trajectory-nav next-trajectory" type="button"
+                                aria-label="下一条视频轨迹" title="下一条视频轨迹" disabled>
+                            <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" focusable="false">
+                                <path d="m9 5 7 7-7 7"></path>
+                            </svg>
+                        </button>
                     </div>
                     <div id="rowDivider" class="video-divider row-divider" role="separator" tabindex="0"
                          aria-label="调整头部与下方相机的高度" aria-orientation="horizontal"
@@ -85,10 +97,13 @@
                 </div>
                 <div class="progress-count" id="acceptCount">0/0</div>
                 
-                <!-- Buttons -->
-                <div class="button-row">
-                    <button id="acceptBtn" class="btn accept-btn" title="Mark as accepted" disabled>✔</button>
-                    <button id="rejectBtn" class="btn reject-btn" title="Mark as rejected" disabled>🗑</button>
+                <!-- Current result and marking controls -->
+                <div class="marking-controls">
+                    <p class="mark-status" role="status">当前标记：<span id="trajectoryMark" class="mark-badge">未加载轨迹</span></p>
+                    <div class="button-row">
+                        <button id="acceptBtn" class="btn accept-btn" title="标记为通过" aria-label="标记为通过" aria-pressed="false" disabled>✔</button>
+                        <button id="rejectBtn" class="btn reject-btn" title="标记删除" aria-label="标记删除" aria-pressed="false" disabled>🗑</button>
+                    </div>
                 </div>
             </div>
         </div>

@@ -184,11 +184,22 @@ def get_current_trajectory():
         if not current_task['task_name']:
             return jsonify(error='No task loaded'), 400
         processed = set(current_task['progress']['processed'])
-        for name, videos in current_task['trajectories'].items():
-            if name not in processed:
-                return jsonify(trajectory=name, videos=videos, current_index=len(processed),
-                               total=len(current_task['trajectories']))
-        return jsonify(trajectory=None, videos=None, message='All trajectories processed')
+        names = list(current_task['trajectories'])
+        name = request.args.get('trajectory')
+        if name is not None and name not in current_task['trajectories']:
+            return jsonify(error='Unknown trajectory'), 404
+        if name is None:
+            name = next((item for item in names if item not in processed), None)
+        if name is None:
+            return jsonify(trajectory=None, videos=None, message='All trajectories processed',
+                           previous_trajectory=names[-1] if names else None, next_trajectory=None)
+        index = names.index(name)
+        return jsonify(trajectory=name, videos=current_task['trajectories'][name],
+                       current_index=index, total=len(names),
+                       previous_trajectory=names[index - 1] if index > 0 else None,
+                       next_trajectory=names[index + 1] if index + 1 < len(names) else None,
+                       processed=name in processed,
+                       accepted=name in current_task['progress']['accepted'])
 
 
 @app.route('/api/video/<path:video_path>')
@@ -219,14 +230,15 @@ def mark_trajectory(accept):
         if not isinstance(name, str) or name not in current_task['trajectories']:
             return jsonify(error='Unknown trajectory'), 400
         progress = current_task['progress']
-        if name in progress['processed']:
-            if (name in progress['accepted']) != accept:
-                return jsonify(error='Trajectory already marked with a different result'), 409
+        if name in progress['processed'] and (name in progress['accepted']) == accept:
             return jsonify(**progress_counts())
         updated = {key: list(entries) for key, entries in progress.items()}
-        updated['processed'].append(name)
-        if accept:
+        if name not in updated['processed']:
+            updated['processed'].append(name)
+        if accept and name not in updated['accepted']:
             updated['accepted'].append(name)
+        elif not accept and name in updated['accepted']:
+            updated['accepted'].remove(name)
         try:
             save_progress(current_task['task_name'], updated)
         except (OSError, ValueError):

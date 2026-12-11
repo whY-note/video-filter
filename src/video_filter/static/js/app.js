@@ -7,11 +7,14 @@ const filterCount = document.getElementById('filterCount');
 const acceptCount = document.getElementById('acceptCount');
 const acceptBtn = document.getElementById('acceptBtn');
 const rejectBtn = document.getElementById('rejectBtn');
+const trajectoryMark = document.getElementById('trajectoryMark');
 const playPauseBtn = document.getElementById('playPauseBtn');
 const videoSeek = document.getElementById('videoSeek');
 const videoTime = document.getElementById('videoTime');
 const playbackSpeed = document.getElementById('playbackSpeed');
 const playbackStatus = document.getElementById('playbackStatus');
+const previousTrajectoryBtn = document.getElementById('previousTrajectoryBtn');
+const nextTrajectoryBtn = document.getElementById('nextTrajectoryBtn');
 
 const cameraViews = {
     head: document.getElementById('headCamera'),
@@ -20,6 +23,10 @@ const cameraViews = {
 };
 let currentTask = null;
 let currentTrajectory = null;
+let currentTrajectoryProcessed = false;
+let currentTrajectoryAccepted = false;
+let previousTrajectory = null;
+let nextTrajectory = null;
 let totalTrajectories = 0;
 let targetCount = 0;
 let busy = false;
@@ -346,12 +353,30 @@ window.addEventListener('pointerup', () => player.endScrub());
 window.addEventListener('pointercancel', () => player.endScrub());
 window.addEventListener('blur', () => player.endScrub());
 
+function updateTrajectoryMark() {
+    const marked = Boolean(currentTrajectory) && currentTrajectoryProcessed;
+    const accepted = marked && currentTrajectoryAccepted;
+    const rejected = marked && !currentTrajectoryAccepted;
+    trajectoryMark.textContent = !currentTrajectory
+        ? (currentTask ? '无当前轨迹' : '未加载轨迹')
+        : accepted ? '✓ 已通过' : rejected ? '🗑 已标记删除' : '未标记';
+    trajectoryMark.classList.toggle('is-accepted', accepted);
+    trajectoryMark.classList.toggle('is-rejected', rejected);
+    acceptBtn.classList.toggle('is-selected', accepted);
+    rejectBtn.classList.toggle('is-selected', rejected);
+    acceptBtn.setAttribute('aria-pressed', String(accepted));
+    rejectBtn.setAttribute('aria-pressed', String(rejected));
+}
+
 function setBusy(value) {
     busy = value;
     loadBtn.disabled = value;
     taskInput.disabled = value;
     acceptBtn.disabled = value || !currentTrajectory;
     rejectBtn.disabled = value || !currentTrajectory;
+    previousTrajectoryBtn.disabled = value || !previousTrajectory;
+    nextTrajectoryBtn.disabled = value || !nextTrajectory;
+    updateTrajectoryMark();
 }
 
 async function api(url, data) {
@@ -375,6 +400,11 @@ async function loadTask() {
         const data = await api('/api/load-task', { task_name: taskName });
         currentTask = data.task_name;
         currentTrajectory = null;
+        currentTrajectoryProcessed = false;
+        currentTrajectoryAccepted = false;
+        previousTrajectory = null;
+        nextTrajectory = null;
+        updateTrajectoryMark();
         player.clear();
         totalTrajectories = data.total_trajectories;
         targetCount = data.target_count;
@@ -388,23 +418,33 @@ async function loadTask() {
     }
 }
 
-async function loadNextTrajectory() {
-    currentTrajectory = null;
-    player.clear('正在加载轨迹…');
-    playbackStatus.textContent = '正在加载轨迹…';
+async function loadNextTrajectory(trajectory = null) {
+    const query = trajectory ? `?trajectory=${encodeURIComponent(trajectory)}` : '';
+    // Keep the current video and navigation available if the request fails.
+    const data = await api(`/api/current-trajectory${query}`);
+    currentTrajectory = data.trajectory;
+    currentTrajectoryProcessed = Boolean(data.processed);
+    currentTrajectoryAccepted = Boolean(data.accepted);
+    previousTrajectory = data.previous_trajectory;
+    nextTrajectory = data.next_trajectory;
+    updateTrajectoryMark();
+    if (!data.trajectory) {
+        player.clear('所有轨迹已筛选完成');
+        playbackStatus.textContent = '可点击上一条回看轨迹，或重新加载任务';
+        return;
+    }
+    player.load(data.videos);
+}
+
+async function navigateTrajectory(trajectory) {
+    if (busy || !trajectory) return;
+    setBusy(true);
     try {
-        const data = await api('/api/current-trajectory');
-        if (!data.trajectory) {
-            player.clear('所有轨迹已筛选完成');
-            playbackStatus.textContent = '可重新加载任务查看已保存进度';
-            return;
-        }
-        currentTrajectory = data.trajectory;
-        player.load(data.videos);
+        await loadNextTrajectory(trajectory);
     } catch (error) {
-        player.clear('加载轨迹失败，请重新加载任务');
-        playbackStatus.textContent = error.message;
-        throw error;
+        alert(error.message);
+    } finally {
+        setBusy(false);
     }
 }
 
@@ -415,6 +455,9 @@ async function markTrajectory(accept) {
         const data = await api(accept ? '/api/mark-accept' : '/api/mark-reject', {
             trajectory: currentTrajectory,
         });
+        currentTrajectoryProcessed = true;
+        currentTrajectoryAccepted = accept;
+        updateTrajectoryMark();
         updateProgress(data.processed_count, data.accepted_count);
         await loadNextTrajectory();
     } catch (error) {
@@ -432,6 +475,8 @@ function updateProgress(processed, accepted) {
 }
 
 loadBtn.addEventListener('click', loadTask);
+previousTrajectoryBtn.addEventListener('click', () => navigateTrajectory(previousTrajectory));
+nextTrajectoryBtn.addEventListener('click', () => navigateTrajectory(nextTrajectory));
 acceptBtn.addEventListener('click', () => markTrajectory(true));
 rejectBtn.addEventListener('click', () => markTrajectory(false));
 taskInput.addEventListener('keydown', event => {

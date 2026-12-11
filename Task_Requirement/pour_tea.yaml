@@ -1,0 +1,9 @@
+# Requirement of pour_tea
+task_name: pour_tea
+requirements:
+  - 初始位置：两个杯子在机械臂的左上角，茶壶在机械臂的右上角
+  - 先将杯子摆到中间，再用茶壶向两个杯子里斟茶
+  - 茶壶的嘴要对准杯子
+  - 茶壶的嘴要对准杯子后，才能开始斟茶，不能提前倾斜茶壶
+
+target_count: 100

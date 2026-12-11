@@ -136,7 +136,11 @@ def test_mark_resume_duplicates_and_completion(client):
     result = client.post('/api/mark-accept', json={'trajectory': 'traj_1_videos'})
     assert result.json == {'processed_count': 1, 'accepted_count': 1, 'target_count': 2}
     assert client.post('/api/mark-accept', json={'trajectory': 'traj_1_videos'}).json == result.json
-    assert client.post('/api/mark-reject', json={'trajectory': 'traj_1_videos'}).status_code == 409
+    changed = client.post('/api/mark-reject', json={'trajectory': 'traj_1_videos'})
+    assert changed.status_code == 200
+    assert changed.json['processed_count'] == 1
+    assert changed.json['accepted_count'] == 0
+    assert client.post('/api/mark-accept', json={'trajectory': 'traj_1_videos'}).json == result.json
     assert client.get('/api/current-trajectory').json['trajectory'] == 'traj_2_videos'
     client.post('/api/mark-reject', json={'trajectory': 'traj_2_videos'})
     resumed = load(client).json
@@ -148,6 +152,80 @@ def test_mark_resume_duplicates_and_completion(client):
     assert saved['processed'] == ['traj_1_videos', 'traj_2_videos', 'traj_10_videos']
     assert saved['accepted'] == ['traj_1_videos', 'traj_10_videos']
     assert (video_filter.BASE_DIR / 'videos/demo/traj_2_videos/head_camera.MP4').exists()
+
+
+def test_browse_trajectories_without_changing_progress(client):
+    load(client)
+    first = client.get('/api/current-trajectory').json
+    assert first['previous_trajectory'] is None
+    assert first['next_trajectory'] == 'traj_2_videos'
+    assert first['processed'] is False
+    middle = client.get('/api/current-trajectory?trajectory=traj_2_videos').json
+    assert middle['trajectory'] == 'traj_2_videos'
+    assert middle['previous_trajectory'] == 'traj_1_videos'
+    assert middle['next_trajectory'] == 'traj_10_videos'
+    last = client.get('/api/current-trajectory?trajectory=traj_10_videos').json
+    assert last['next_trajectory'] is None
+    assert video_filter.current_task['progress'] == {'processed': [], 'accepted': []}
+    assert not (video_filter.BASE_DIR / 'videos/demo/progress.json').exists()
+    assert client.get('/api/current-trajectory').json['trajectory'] == 'traj_1_videos'
+    assert client.get('/api/current-trajectory?trajectory=missing').status_code == 404
+
+
+def test_browse_processed_trajectories_and_completed_task(client):
+    load(client)
+    client.post('/api/mark-accept', json={'trajectory': 'traj_1_videos'})
+    first = client.get('/api/current-trajectory?trajectory=traj_1_videos').json
+    assert first['processed'] is True
+    assert first['accepted'] is True
+    client.post('/api/mark-reject', json={'trajectory': 'traj_2_videos'})
+    rejected = client.get('/api/current-trajectory?trajectory=traj_2_videos').json
+    assert rejected['processed'] is True
+    assert rejected['accepted'] is False
+    client.post('/api/mark-accept', json={'trajectory': 'traj_10_videos'})
+    completed = client.get('/api/current-trajectory').json
+    assert completed['trajectory'] is None
+    assert completed['previous_trajectory'] == 'traj_10_videos'
+    assert completed['next_trajectory'] is None
+    assert client.get('/api/current-trajectory?trajectory=traj_10_videos').json['processed'] is True
+
+
+@pytest.mark.parametrize('initial_accept', [True, False])
+def test_remark_persists_result_without_double_counting(client, initial_accept):
+    load(client)
+    name = 'traj_1_videos'
+    initial = '/api/mark-accept' if initial_accept else '/api/mark-reject'
+    opposite = '/api/mark-reject' if initial_accept else '/api/mark-accept'
+    first = client.post(initial, json={'trajectory': name})
+    assert client.post(initial, json={'trajectory': name}).json == first.json
+    changed = client.post(opposite, json={'trajectory': name})
+    assert changed.status_code == 200
+    assert changed.json['processed_count'] == 1
+    assert changed.json['accepted_count'] == int(not initial_accept)
+    assert client.post(opposite, json={'trajectory': name}).json == changed.json
+    saved = json.loads((video_filter.BASE_DIR / 'videos/demo/progress.json').read_text())
+    assert saved == {'processed': [name], 'accepted': [] if initial_accept else [name]}
+    assert load(client).json['accepted_count'] == int(not initial_accept)
+    reviewed = client.get(f'/api/current-trajectory?trajectory={name}').json
+    assert reviewed['processed'] is True
+    assert reviewed['accepted'] is not initial_accept
+
+
+def test_failed_remark_keeps_previous_result(client, monkeypatch):
+    load(client)
+    name = 'traj_1_videos'
+    client.post('/api/mark-accept', json={'trajectory': name})
+    path = video_filter.BASE_DIR / 'videos/demo/progress.json'
+    saved = path.read_bytes()
+
+    def fail_save(*args):
+        raise OSError('disk full')
+
+    monkeypatch.setattr(video_filter, 'save_progress', fail_save)
+    assert client.post('/api/mark-reject', json={'trajectory': name}).status_code == 500
+    reviewed = client.get(f'/api/current-trajectory?trajectory={name}').json
+    assert reviewed['accepted'] is True
+    assert path.read_bytes() == saved
 
 
 def test_stale_and_malformed_progress(client):
